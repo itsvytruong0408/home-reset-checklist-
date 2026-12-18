@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home Reset Checklist — Notion Widget</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    @keyframes taskSettle {
+      0% {
+        opacity: 0.35;
+        transform: translateY(-6px) scale(0.985);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .task-settle {
+      animation: taskSettle 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Subtle custom scrollbar for Notion embeds & horizontal board rail */
+    .board-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 6px;
+    }
+    .board-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .board-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    .board-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+  </style>
+</head>
+<body class="bg-[#f7f7f5] dark:bg-[#191919] text-[#1f2937] dark:text-[#e5e7eb] min-h-screen p-3 sm:p-5">
+  <div class="max-w-[1480px] mx-auto space-y-4">
+    <!-- Top Header: Title, Active Assignee Selector, Theme Toggle -->
+    <header class="bg-white dark:bg-[#202020] border border-[#e5e7eb] dark:border-[#2f2f2f] rounded-2xl px-4 py-3.5 sm:px-5 shadow-sm flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#f3f4f6] dark:bg-[#2a2a2a] text-base shrink-0">
+            🏡
+          </span>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight text-[#111827] dark:text-[#f3f4f6] truncate">
+              Home Reset Checklist
+            </h1>
+            <p id="overallProgressText" class="text-[11px] sm:text-xs text-[#6b7280] dark:text-[#9ca3af] tabular-nums">
+              0 of 0 completed
+            </p>
+          </div>
+        </div>
+
+        <!-- Theme Toggle (Mobile right-aligned) -->
+        <button
+          id="themeToggle"
+          type="button"
+          title="Toggle Light / Dark theme"
+          class="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#4b5563] dark:text-[#d1d5db] bg-[#f3f4f6] dark:bg-[#262626] border border-[#e5e7eb] dark:border-[#323232] hover:bg-[#e5e7eb] dark:hover:bg-[#303030] transition-colors shrink-0"
+        >
+          <span id="themeIconMobile" class="text-sm leading-none">☀️</span>
+          <span id="themeLabelMobile">Light</span>
+        </button>
+      </div>
+
+      <!-- Active Assignee Selector Pill Bar + Add Assignee -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6b7280] dark:text-[#9ca3af] mr-0.5">
+          Active Assignee
+        </span>
+        <div id="assigneePills" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Active assignee selector"></div>
+
+        <form id="addAssigneeForm" class="inline-flex items-center gap-1.5">
+          <input
+            id="newAssigneeInput"
+            type="text"
+            maxlength="18"
+            placeholder="+ Person"
+            aria-label="Add new assignee"
+            class="h-7 w-24 px-2.5 text-xs rounded-full bg-[#f3f4f6] dark:bg-[#262626] border border-dashed border-[#cbd5e1] dark:border-[#3d3d3d] text-[#111827] dark:text-[#f3f4f6] placeholder-[#9ca3af] focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+          />
+          <button
+            type="submit"
+            class="h-7 px-2.5 rounded-full text-xs font-medium bg-[#1f2937] dark:bg-[#f3f4f6] text-white dark:text-[#191919] hover:opacity-90 transition-opacity"
+          >
+            Add
+          </button>
+        </form>
+
+        <!-- Theme Toggle (Desktop) -->
+        <button
+          id="themeToggleDesktop"
+          type="button"
+          title="Toggle Light / Dark theme"
+          class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#4b5563] dark:text-[#d1d5db] bg-[#f3f4f6] dark:bg-[#262626] border border-[#e5e7eb] dark:border-[#323232] hover:bg-[#e5e7eb] dark:hover:bg-[#303030] transition-colors ml-1 shrink-0"
+        >
+          <span id="themeIcon" class="text-sm leading-none">☀️</span>
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Non-blocking Status Banner (replaces alert/confirm) -->
+    <div id="statusBanner" class="hidden items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-xs bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200">
+      <span id="statusBannerText"></span>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="confirmResetBtn" type="button" class="px-2.5 py-1 rounded-lg font-semibold bg-amber-600 text-white hover:bg-amber-700 transition-colors">
+          Reset Board
+        </button>
+        <button id="cancelResetBtn" type="button" class="px-2 py-1 rounded-lg font-medium hover:bg-black/5 dark:hover:bg-white/10 transition-colors">
+          Cancel
+        </button>
+      </div>
+    </div>
+
+    <!-- 4 Side-by-Side Boards (Responsive Grid with Horizontal Scroll Fallback) -->
+    <main
+      id="boardsGrid"
+      class="board-scroll grid grid-flow-col auto-cols-[minmax(285px,1fr)] xl:grid-flow-row xl:grid-cols-4 gap-3.5 overflow-x-auto pb-2 items-start"
+    ></main>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'notion_home_reset_checklist_v1';
+      const THEME_KEY = 'notion_home_reset_theme_v1';
+
+      const BOARDS = [
+        { id: 'daily', label: 'Daily', accent: 'bg-sky-500', badge: 'Every day' },
+        { id: 'weekly', label: 'Weekly', accent: 'bg-emerald-500', badge: 'Once a week' },
+        { id: 'biweekly', label: 'Biweekly', accent: 'bg-amber-500', badge: 'Every 2 weeks' },
+        { id: 'monthly', label: 'Monthly', accent: 'bg-purple-500', badge: 'Once a month' }
+      ];
+
+      const DEFAULT_ASSIGNEES = ['Vy', 'Justin', 'Shared'];
+
+      const ASSIGNEE_PALETTES = [
+        'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30',
+        'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+        'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+        'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+        'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+        'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30'
+      ];
+
+      function createSeedState() {
+        return {
+          assignees: [...DEFAULT_ASSIGNEES],
+          activeAssignee: 'Vy',
+          boards: {
+            daily: [
+              { id: 'd1', text: 'Morning dog walk & fresh water bowl', completed: false, assignee: null, completedAt: null, order: 0 },
+              { id: 'd2', text: 'Clear kitchen counters & load dishwasher', completed: false, assignee: null, completedAt: null, order: 1 },
+              { id: 'd3', text: 'Wipe dog paws after yard/street walks', completed: false, assignee: null, completedAt: null, order: 2 },
+              { id: 'd4', text: '5-min living room pillow & blanket reset', completed: false, assignee: null, completedAt: null, order: 3 }
+            ],
+            weekly: [
+              { id: 'w1', text: 'Wash & rotate dog bed covers / blankets', completed: false, assignee: null, completedAt: null, order: 0 },
+              { id: 'w2', text: 'Vacuum high-traffic rugs & pet hair zones', completed: false, assignee: null, completedAt: null, order: 1 },
+              { id: 'w3', text: 'Change bed sheets & bath towels', completed: false, assignee: null, completedAt: null, order: 2 },
+              { id: 'w4', text: 'Sanitize sinks, mirrors & trash bins', completed: false, assignee: null, completedAt: null, order: 3 }
+            ],
+            biweekly: [
+              { id: 'b1', text: 'Mop hard floors with pet-safe solution', completed: false, assignee: null, completedAt: null, order: 0 },
+              { id: 'b2', text: 'Wash dog toys & soak food/water bowls', completed: false, assignee: null, completedAt: null, order: 1 },
+              { id: 'b3', text: 'Dust baseboards, shelves & ceiling fans', completed: false, assignee: null, completedAt: null, order: 2 },
+              { id: 'b4', text: 'Fridge shelf purge & pantry wipe-down', completed: false, assignee: null, completedAt: null, order: 3 }
+            ],
+            monthly: [
+              { id: 'm1', text: 'Restock dog meds, flea/tick & poop bags', completed: false, assignee: null, completedAt: null, order: 0 },
+              { id: 'm2', text: 'Clean washing machine drum & lint trap', completed: false, assignee: null, completedAt: null, order: 1 },
+              { id: 'm3', text: 'Descale coffee maker & clean range hood', completed: false, assignee: null, completedAt: null, order: 2 },
+              { id: 'm4', text: 'Check HVAC filter & entry mat deep clean', completed: false, assignee: null, completedAt: null, order: 3 }
+            ]
+          }
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createSeedState();
+          const parsed = JSON.parse(raw);
+          const seed = createSeedState();
+          const assignees = Array.isArray(parsed.assignees) && parsed.assignees.length > 0
+            ? parsed.assignees
+            : seed.assignees;
+          const activeAssignee = assignees.includes(parsed.activeAssignee)
+            ? parsed.activeAssignee
+            : assignees[0];
+          const boards = {};
+          for (const b of BOARDS) {
+            const list = parsed.boards && Array.isArray(parsed.boards[b.id])
+              ? parsed.boards[b.id]
+              : seed.boards[b.id];
+            boards[b.id] = list.map((item, idx) => ({
+              id: String(item.id || `${b.id}-${idx}-${Date.now()}`),
+              text: String(item.text || ''),
+              completed: Boolean(item.completed),
+              assignee: item.assignee ? String(item.assignee) : null,
+              completedAt: item.completedAt ? String(item.completedAt) : null,
+              order: typeof item.order === 'number' ? item.order : idx
+            }));
+          }
+          return { assignees, activeAssignee, boards };
+        } catch (err) {
+          console.warn('Failed to load state from localStorage:', err);
+          return createSeedState();
+        }
+      }
+
+      let state = loadState();
+      let pendingResetBoardId = null;
+      const recentlyAnimatedIds = new Set();
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Failed to save state to localStorage:', err);
+        }
+      }
+
+      function getAssigneePalette(name) {
+        if (!name) return 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/25';
+        const idx = Math.max(0, state.assignees.indexOf(name));
+        return ASSIGNEE_PALETTES[idx % ASSIGNEE_PALETTES.length];
+      }
+
+      function formatShortTime(isoString) {
+        if (!isoString) return '';
+        try {
+          const d = new Date(isoString);
+          return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        } catch (_) {
+          return '';
+        }
+      }
+
+      function renderAssigneePills() {
+        const container = document.getElementById('assigneePills');
+        container.innerHTML = '';
+
+        state.assignees.forEach((person) => {
+          const isActive = person === state.activeAssignee;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = person;
+          btn.setAttribute('aria-pressed', String(isActive));
+          btn.className = isActive
+            ? 'h-7 px-3 rounded-full text-xs font-semibold bg-[#111827] dark:bg-[#f3f4f6] text-white dark:text-[#191919] border border-transparent shadow-sm transition-all'
+            : 'h-7 px-3 rounded-full text-xs font-medium bg-[#f3f4f6] dark:bg-[#262626] text-[#4b5563] dark:text-[#d1d5db] border border-[#e5e7eb] dark:border-[#343434] hover:border-[#9ca3af] dark:hover:border-[#525252] transition-all';
+          btn.addEventListener('click', () => {
+            state.activeAssignee = person;
+            saveState();
+            renderAssigneePills();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function updateOverallProgress() {
+        let total = 0;
+        let done = 0;
+        for (const b of BOARDS) {
+          const items = state.boards[b.id] || [];
+          total += items.length;
+          done += items.filter((i) => i.completed).length;
+        }
+        document.getElementById('overallProgressText').textContent =
+          `${done} of ${total} completed across 4 boards`;
+      }
+
+      function createTaskElement(boardId, task) {
+        const li = document.createElement('li');
+        const animateClass = recentlyAnimatedIds.has(task.id) ? 'task-settle' : '';
+        li.className = `group flex items-start gap-2.5 p-2.5 rounded-xl border transition-colors ${animateClass} ${
+          task.completed
+            ? 'bg-[#f4f4f2]/80 dark:bg-[#1e1e1e]/80 border-[#e5e7eb]/70 dark:border-[#2a2a2a]'
+            : 'bg-[#f9fafb] dark:bg-[#262626] border-[#e5e7eb] dark:border-[#323232] hover:border-[#cbd5e1] dark:hover:border-[#454545]'
+        }`;
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = task.completed;
+        checkbox.setAttribute('aria-label', `Mark "${task.text}" as ${task.completed ? 'incomplete' : 'complete'}`);
+        checkbox.className = 'mt-0.5 h-4 w-4 rounded accent-emerald-500 cursor-pointer shrink-0';
+        checkbox.addEventListener('change', () => toggleTask(boardId, task.id));
+
+        const body = document.createElement('div');
+        body.className = 'min-w-0 flex-1';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex flex-wrap items-center gap-1.5';
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = task.text;
+        textSpan.className = task.completed
+          ? 'text-xs sm:text-[13px] line-through text-[#6b7280] dark:text-[#8b929e] break-words'
+          : 'text-xs sm:text-[13px] font-medium text-[#111827] dark:text-[#f3f4f6] break-words';
+        topRow.appendChild(textSpan);
+
+        if (task.completed && task.assignee) {
+          const badge = document.createElement('span');
+          badge.textContent = task.assignee;
+          badge.className = `inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold border shrink-0 ${getAssigneePalette(task.assignee)}`;
+          topRow.appendChild(badge);
+        }
+
+        body.appendChild(topRow);
+
+        if (task.completed && task.completedAt) {
+          const meta = document.createElement('div');
+          meta.textContent = `Done · ${formatShortTime(task.completedAt)}`;
+          meta.className = 'text-[10px] text-[#9ca3af] dark:text-[#71717a] mt-0.5 tabular-nums';
+          body.appendChild(meta);
+        }
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.title = 'Delete task';
+        delBtn.setAttribute('aria-label', `Delete ${task.text}`);
+        delBtn.className = 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-1 rounded-lg text-[#9ca3af] hover:text-rose-500 hover:bg-rose-500/10 transition-all shrink-0';
+        delBtn.innerHTML = `
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        `;
+        delBtn.addEventListener('click', () => deleteTask(boardId, task.id));
+
+        li.appendChild(checkbox);
+        li.appendChild(body);
+        li.appendChild(delBtn);
+        return li;
+      }
+
+      function renderBoards() {
+        const grid = document.getElementById('boardsGrid');
+        grid.innerHTML = '';
+
+        BOARDS.forEach((boardMeta) => {
+          const items = (state.boards[boardMeta.id] || []).slice();
+          const activeItems = items.filter((t) => !t.completed).sort((a, b) => a.order - b.order);
+          const completedItems = items
+            .filter((t) => t.completed)
+            .sort((a, b) => (a.completedAt || '').localeCompare(b.completedAt || '') || a.order - b.order);
+
+          const section = document.createElement('section');
+          section.className = 'bg-white dark:bg-[#202020] border border-[#e5e7eb] dark:border-[#2f2f2f] rounded-2xl p-3.5 flex flex-col gap-3 shadow-sm min-w-0';
+
+          // Board Header
+          const header = document.createElement('div');
+          header.className = 'flex items-center justify-between gap-2 pb-2.5 border-b border-[#e5e7eb] dark:border-[#2f2f2f]';
+
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'flex items-center gap-2 min-w-0';
+          titleWrap.innerHTML = `
+            <span class="w-2.5 h-2.5 rounded-full ${boardMeta.accent} shrink-0"></span>
+            <h2 class="text-sm font-semibold text-[#111827] dark:text-[#f3f4f6]">${boardMeta.label}</h2>
+            <span class="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-[#f3f4f6] dark:bg-[#2a2a2a] text-[#6b7280] dark:text-[#9ca3af] tabular-nums">
+              ${completedItems.length}/${items.length}
+            </span>
+          `;
+
+          const resetBtn = document.createElement('button');
+          resetBtn.type = 'button';
+          resetBtn.textContent = 'Reset';
+          resetBtn.title = `Uncheck all ${boardMeta.label.toLowerCase()} tasks`;
+          resetBtn.className = 'text-[11px] font-medium px-2 py-1 rounded-lg text-[#6b7280] dark:text-[#9ca3af] hover:text-[#111827] dark:hover:text-white hover:bg-[#f3f4f6] dark:hover:bg-[#2c2c2c] transition-colors';
+          resetBtn.addEventListener('click', () => requestBoardReset(boardMeta.id, boardMeta.label));
+
+          header.appendChild(titleWrap);
+          header.appendChild(resetBtn);
+          section.appendChild(header);
+
+          // Inline '+ Add task' form
+          const addForm = document.createElement('form');
+          addForm.className = 'flex items-center gap-1.5';
+          addForm.innerHTML = `
+            <input
+              type="text"
+              required
+              placeholder="+ Add task..."
+              aria-label="Add ${boardMeta.label} task"
+              class="flex-1 min-w-0 h-8 px-2.5 text-xs rounded-xl bg-[#f9fafb] dark:bg-[#262626] border border-[#e5e7eb] dark:border-[#323232] text-[#111827] dark:text-[#f3f4f6] placeholder-[#9ca3af] focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+            />
+            <button
+              type="submit"
+              class="h-8 px-2.5 rounded-xl text-xs font-semibold bg-[#f3f4f6] dark:bg-[#2c2c2c] text-[#111827] dark:text-[#f3f4f6] border border-[#e5e7eb] dark:border-[#3a3a3a] hover:bg-[#e5e7eb] dark:hover:bg-[#363636] transition-colors shrink-0"
+            >
+              Add
+            </button>
+          `;
+          addForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = addForm.querySelector('input');
+            const text = input.value.trim();
+            if (!text) return;
+            addTask(boardMeta.id, text);
+            input.value = '';
+          });
+          section.appendChild(addForm);
+
+          // Active tasks list
+          const activeList = document.createElement('ul');
+          activeList.className = 'space-y-2';
+          if (activeItems.length === 0 && completedItems.length === 0) {
+            const empty = document.createElement('p');
+            empty.textContent = 'No tasks yet.';
+            empty.className = 'text-xs text-[#9ca3af] text-center py-4';
+            activeList.appendChild(empty);
+          } else {
+            activeItems.forEach((task) => activeList.appendChild(createTaskElement(boardMeta.id, task)));
+          }
+          section.appendChild(activeList);
+
+          // Completed divider + completed tasks at the bottom
+          if (completedItems.length > 0) {
+            const divider = document.createElement('div');
+            divider.className = 'flex items-center gap-2 pt-1';
+            divider.innerHTML = `
+              <div class="h-px flex-1 bg-[#e5e7eb] dark:bg-[#2f2f2f]"></div>
+              <span class="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af] dark:text-[#71717a]">
+                Completed (${completedItems.length})
+              </span>
+              <div class="h-px flex-1 bg-[#e5e7eb] dark:bg-[#2f2f2f]"></div>
+            `;
+            section.appendChild(divider);
+
+            const doneList = document.createElement('ul');
+            doneList.className = 'space-y-1.5';
+            completedItems.forEach((task) => doneList.appendChild(createTaskElement(boardMeta.id, task)));
+            section.appendChild(doneList);
+          }
+
+          grid.appendChild(section);
+        });
+
+        recentlyAnimatedIds.clear();
+        updateOverallProgress();
+      }
+
+      function addTask(boardId, text) {
+        const list = state.boards[boardId] || [];
+        const maxOrder = list.reduce((m, t) => Math.max(m, t.order || 0), -1);
+        const newTask = {
+          id: `${boardId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          text,
+          completed: false,
+          assignee: null,
+          completedAt: null,
+          order: maxOrder + 1
+        };
+        list.push(newTask);
+        state.boards[boardId] = list;
+        recentlyAnimatedIds.add(newTask.id);
+        saveState();
+        renderBoards();
+      }
+
+      function toggleTask(boardId, taskId) {
+        const list = state.boards[boardId] || [];
+        const task = list.find((t) => t.id === taskId);
+        if (!task) return;
+
+        if (!task.completed) {
+          task.completed = true;
+          task.assignee = state.activeAssignee || 'Shared';
+          task.completedAt = new Date().toISOString();
+        } else {
+          task.completed = false;
+          task.assignee = null;
+          task.completedAt = null;
+          const maxOrder = list.reduce((m, t) => Math.max(m, t.order || 0), -1);
+          task.order = maxOrder + 1;
+        }
+
+        recentlyAnimatedIds.add(task.id);
+        saveState();
+        renderBoards();
+      }
+
+      function deleteTask(boardId, taskId) {
+        state.boards[boardId] = (state.boards[boardId] || []).filter((t) => t.id !== taskId);
+        saveState();
+        renderBoards();
+      }
+
+      function requestBoardReset(boardId, label) {
+        pendingResetBoardId = boardId;
+        const banner = document.getElementById('statusBanner');
+        document.getElementById('statusBannerText').textContent =
+          `Reset all ${label} tasks back to unchecked and clear assignee stamps?`;
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+      }
+
+      function hideResetBanner() {
+        pendingResetBoardId = null;
+        const banner = document.getElementById('statusBanner');
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }
+
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        if (!pendingResetBoardId) return;
+        const list = state.boards[pendingResetBoardId] || [];
+        list.forEach((task, idx) => {
+          task.completed = false;
+          task.assignee = null;
+          task.completedAt = null;
+          task.order = idx;
+        });
+        saveState();
+        hideResetBanner();
+        renderBoards();
+      });
+
+      document.getElementById('cancelResetBtn').addEventListener('click', hideResetBanner);
+
+      document.getElementById('addAssigneeForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newAssigneeInput');
+        const name = input.value.trim();
+        if (!name) return;
+        if (!state.assignees.includes(name)) {
+          state.assignees.push(name);
+        }
+        state.activeAssignee = name;
+        input.value = '';
+        saveState();
+        renderAssigneePills();
+      });
+
+      // Theme persistence (default dark)
+      function applyTheme(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        const icon = isDark ? '☀️' : '🌙';
+        const label = isDark ? 'Light' : 'Dark';
+        document.getElementById('themeIcon').textContent = icon;
+        document.getElementById('themeLabel').textContent = label;
+        document.getElementById('themeIconMobile').textContent = icon;
+        document.getElementById('themeLabelMobile').textContent = label;
+      }
+
+      let isDark = true;
+      try {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'light') isDark = false;
+      } catch (_) {}
+      applyTheme(isDark);
+
+      function handleThemeToggle() {
+        isDark = !isDark;
+        try {
+          localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+        } catch (_) {}
+        applyTheme(isDark);
+      }
+
+      document.getElementById('themeToggle').addEventListener('click', handleThemeToggle);
+      document.getElementById('themeToggleDesktop').addEventListener('click', handleThemeToggle);
+
+      renderAssigneePills();
+      renderBoards();
+    })();
+  </script>
+</body>
+</html>
